@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Email Tracker</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 800px; margin: auto; padding: 20px; background-color: #f0f2f5; }
+        .nav-btn { background: #28a745; color: white; padding: 10px 15px; border: none; border-radius: 4px; cursor: pointer; margin-top: 15px; margin: 0 5px; }
+        .container { background: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); margin-top: 20px; }
+        label { display: block; margin-top: 10px; font-weight: bold; }
+        input[type="text"], textarea { width: 100%; padding: 8px; margin-top: 5px; border-radius: 4px; border: 1px solid #ccc; box-sizing: border-box; }
+        input[type="file"] { margin-top: 5px; }
+        #send-btn { background: #007BFF; color: white; padding: 10px 15px; border: none; border-radius: 4px; cursor: pointer; margin-top: 15px; }
+        h1, h2 { text-align: center; color: #333; }
+        .hidden { display: none; }
+
+        /* Dashboard Styles */
+        .email-item {
+            background: #f9f9f9;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            margin-bottom: 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .email-details { flex-grow: 1; }
+        .status {
+            font-weight: bold;
+            padding: 5px 10px;
+            border-radius: 12px;
+            color: white;
+            font-size: 0.9em;
+        }
+        .status.pending { background: #ffc107; }
+        .status.opened { background: #28a745; }
+        .dot {
+            height: 10px;
+            width: 10px;
+            border-radius: 50%;
+            display: inline-block;
+            margin-right: 10px;
+        }
+        .dot.pending { background-color: #ffc107; }
+        .dot.opened { background-color: #28a745; }
+    </style>
+</head>
+<body>
+
+    <h1>Smart Email Tracker</h1>
+
+    <div style="text-align: center;">
+        <button class="nav-btn" onclick="showSection('send-email-section')">Send Email</button>
+        <button class="nav-btn" onclick="showSection('dashboard-section')">Dashboard</button>
+    </div>
+
+    <div id="send-email-section" class="container">
+        <h2>Send an Email</h2>
+        <form id="email-form" enctype="multipart/form-data">
+            <label for="sender">Sender Mail ID:</label>
+            <input type="text" id="sender" name="sender" required>
+
+            <label for="recipient">Recipient Mail ID:</label>
+            <input type="text" id="recipient" name="recipient" required>
+
+            <label for="subject">Subject:</label>
+            <input type="text" id="subject" name="subject" required>
+
+            <label for="body">Body:</label>
+            <textarea id="body" name="body" rows="6" required></textarea>
+
+            <label for="attachments">Attach Files:</label>
+            <input type="file" id="attachments" name="attachments" multiple>
+
+            <button type="submit" id="send-btn">Send</button>
+        </form>
+        <p id="status-message"></p>
+    </div>
+
+    <div id="dashboard-section" class="container hidden">
+        <h2>Dashboard</h2>
+        <div id="emails-list-container">
+            <p style="text-align: center;">Click "Dashboard" to load emails...</p>
+        </div>
+    </div>
+
+    <script>
+        function showSection(sectionId) {
+            document.getElementById('send-email-section').classList.add('hidden');
+            document.getElementById('dashboard-section').classList.add('hidden');
+            document.getElementById(sectionId).classList.remove('hidden');
+
+            if (sectionId === 'dashboard-section') {
+                fetchAndDisplayEmails();
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            showSection('send-email-section');
+        });
+
+        document.getElementById('email-form').addEventListener('submit', async (event) => {
+            event.preventDefault();
+            const form = event.target;
+            const formData = new FormData(form);
+            const statusMessage = document.getElementById('status-message');
+
+            statusMessage.textContent = 'Sending...';
+
+            const response = await fetch('/send-email', {
+                method: 'POST',
+                body: formData
+            });
+
+            const result = await response.json();
+            statusMessage.textContent = result.message;
+            statusMessage.style.color = response.ok ? 'green' : 'red';
+            
+            if(response.ok) {
+                form.reset();
+            }
+        });
+
+        async function fetchAndDisplayEmails() {
+            const listContainer = document.getElementById('emails-list-container');
+            listContainer.innerHTML = '<p style="text-align: center;">Loading...</p>';
+
+            try {
+                const response = await fetch('/get_all_emails');
+                const emails = await response.json();
+
+                if (emails.length === 0) {
+                    listContainer.innerHTML = '<p style="text-align: center;">No emails sent yet.</p>';
+                    return;
+                }
+                
+                listContainer.innerHTML = ''; 
+
+                emails.forEach(email => {
+                    const statusClass = email.status.toLowerCase();
+                    const dotClass = email.status.toLowerCase();
+                    const emailItem = document.createElement('div');
+                    emailItem.classList.add('email-item');
+                    emailItem.innerHTML = `
+                        <div class="email-details">
+                            <p><strong><span class="dot ${dotClass}"></span>To:</strong> ${email.recipient}</p>
+                            <p><strong>Subject:</strong> ${email.subject}</p>
+                            <p><strong>Sent:</strong> ${email.sent_at}</p>
+                        </div>
+                        <span class="status ${statusClass}">${email.status}</span>
+                    `;
+                    listContainer.appendChild(emailItem);
+                });
+
+            } catch (error) {
+                console.error('Error fetching emails:', error);
+                listContainer.innerHTML = '<p style="text-align: center; color: red;">Failed to load emails.</p>';
+            }
+        }
+    </script>
+</body>
+</html>
